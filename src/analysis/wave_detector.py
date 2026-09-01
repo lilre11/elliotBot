@@ -427,11 +427,13 @@ class WaveDetector:
             
             # Factor 2: Volume confirmation
             wave_data = data.iloc[start_point.index:end_point.index+1]
+            volume_factor = 1.0  # Neutral default when volume confirmation isn't available
             if len(wave_data) > 1:
                 avg_volume = wave_data['volume'].mean()
                 baseline_volume = data['volume'].rolling(20).mean().iloc[end_point.index]
-                volume_factor = min(avg_volume / baseline_volume, 1.5) / 1.5
-                confidence_factors.append(volume_factor)
+                if pd.notna(baseline_volume) and baseline_volume > 0 and pd.notna(avg_volume):
+                    volume_factor = min(avg_volume / baseline_volume, 1.5) / 1.5
+            confidence_factors.append(volume_factor)
             
             # Factor 3: Wave type specific rules
             type_factor = self._get_wave_type_confidence(wave_type, start_point, end_point)
