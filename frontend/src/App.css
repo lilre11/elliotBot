@@ -25,3 +25,8 @@
 .status-error {
   color: #c0392b;
 }
+
+.wave-chart {
+  width: 100%;
+  margin-top: 16px;
+}

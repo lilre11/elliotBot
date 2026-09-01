@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SymbolSelect } from "./components/SymbolSelect";
+import { WaveChart } from "./components/WaveChart";
 import { fetchAnalysis, AnalyzeResponse } from "./api";
 import "./App.css";
 
@@ -30,11 +31,7 @@ export default function App() {
       <SymbolSelect symbol={symbol} period={period} onSymbolChange={setSymbol} onPeriodChange={setPeriod} />
       {loading && <div className="status">Loading…</div>}
       {error && <div className="status status-error">{error}</div>}
-      {data && !loading && !error && (
-        <div className="status">
-          Loaded {data.bars.length} bars, {data.waves.length} wave(s) detected.
-        </div>
-      )}
+      {data && !loading && !error && <WaveChart data={data} />}
     </div>
   );
 }
