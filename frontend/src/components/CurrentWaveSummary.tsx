@@ -1,4 +1,4 @@
-import { CurrentWaveOut } from "../api";
+import type { CurrentWaveOut } from "../api";
 
 interface CurrentWaveSummaryProps {
   currentWave: CurrentWaveOut;

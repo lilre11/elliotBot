@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { createChart, IChartApi, LineStyle } from "lightweight-charts";
-import { AnalyzeResponse } from "../api";
+import { createChart, createSeriesMarkers, type IChartApi, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
+import type { AnalyzeResponse } from "../api";
 
 interface WaveChartProps {
   data: AnalyzeResponse;
@@ -21,7 +21,7 @@ export function WaveChart({ data }: WaveChartProps) {
     });
     chartRef.current = chart;
 
-    const candleSeries = chart.addCandlestickSeries({
+    const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: "#26a69a",
       downColor: "#ef5350",
       borderVisible: false,
@@ -39,7 +39,7 @@ export function WaveChart({ data }: WaveChartProps) {
     );
 
     data.waves.forEach((wave) => {
-      const waveSeries = chart.addLineSeries({
+      const waveSeries = chart.addSeries(LineSeries, {
         color: "#2962FF",
         lineWidth: 2,
         lastValueVisible: false,
@@ -49,7 +49,7 @@ export function WaveChart({ data }: WaveChartProps) {
         { time: wave.start_time, value: wave.start_price },
         { time: wave.end_time, value: wave.end_price },
       ]);
-      waveSeries.setMarkers([
+      createSeriesMarkers(waveSeries, [
         {
           time: wave.end_time,
           position: "aboveBar",

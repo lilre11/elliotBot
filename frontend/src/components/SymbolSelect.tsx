@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { fetchSymbols, SymbolsResponse } from "../api";
+import { fetchSymbols, type SymbolsResponse } from "../api";
 
-const PERIODS = ["6mo", "1y", "2y", "3y", "5y"];
+const PERIODS = ["5d", "1mo", "3mo", "6mo", "1y"];
 
 interface SymbolSelectProps {
   symbol: string;

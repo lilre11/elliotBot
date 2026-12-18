@@ -95,6 +95,33 @@ See the `examples/` directory for detailed usage examples including:
 - Custom indicator development
 - API integration
 
+## Web UI
+
+A React/TypeScript frontend (`frontend/`) with a FastAPI backend (`api/`) provides a browser-based chart view with symbol/period selection, candlestick + wave/Fibonacci overlays, and a current-wave summary panel.
+
+1. Install backend dependencies (includes `fastapi` and `uvicorn`, already listed in `requirements.txt`):
+```bash
+pip install -r requirements.txt
+```
+
+2. Start the backend API from the project root:
+```bash
+uvicorn api.main:app --reload
+```
+This serves the API at `http://localhost:8000`.
+
+3. In a separate terminal, install and start the frontend:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+This serves the UI at `http://localhost:5173`.
+
+4. Open `http://localhost:5173` in your browser. Select a symbol and period to view the chart.
+
+The backend's CORS policy only allows requests from `http://localhost:5173`, so keep the frontend on its default Vite port.
+
 ## Contributing
 
 1. Fork the repository

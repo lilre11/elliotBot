@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SymbolSelect } from "./components/SymbolSelect";
 import { WaveChart } from "./components/WaveChart";
 import { CurrentWaveSummary } from "./components/CurrentWaveSummary";
-import { fetchAnalysis, AnalyzeResponse } from "./api";
+import { fetchAnalysis, type AnalyzeResponse } from "./api";
 import "./App.css";
 
 export default function App() {
