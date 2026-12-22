@@ -30,10 +30,10 @@ seaborn>=0.11.0
 # Optional visualization libraries
 # mplfinance>=0.12.9b7  # For candlestick charts (beta version)
 
-# Optional Web Framework
-# streamlit>=1.28.0     # For web dashboard
-# fastapi>=0.95.0       # For REST API
-# uvicorn>=0.20.0       # For FastAPI server
+# Web API
+fastapi>=0.95.0
+uvicorn>=0.20.0
+httpx>=0.24.0          # Required by fastapi.testclient.TestClient
 
 # Data Storage
 sqlalchemy>=1.4.0

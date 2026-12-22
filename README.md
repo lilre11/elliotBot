@@ -5,7 +5,6 @@ An advanced AI-powered trading bot that uses **Elliott Wave Theory** to perform 
 ## Features
 
 - **Wave Detection**: Identifies Elliott Wave patterns (1-2-3-4-5 impulse and A-B-C corrective waves)
-- **AI/ML Integration**: Uses machine learning models for pattern recognition and wave labeling
 - **Fibonacci Analysis**: Incorporates Fibonacci retracement and extension levels
 - **Interactive Visualization**: Charts with labeled waves using Plotly
 - **Backtesting Engine**: Comprehensive testing framework for strategy validation
@@ -18,26 +17,21 @@ An advanced AI-powered trading bot that uses **Elliott Wave Theory** to perform 
 elliottBot/
 ├── src/
 │   ├── data/
-│   │   ├── data_loader.py          # OHLCV data loading and preprocessing
-│   │   ├── indicators.py           # Technical indicators and ZigZag detection
-│   │   └── storage.py              # Data storage and retrieval
+│   │   ├── data_loader.py          # OHLCV data loading (Yahoo Finance, Binance via ccxt)
+│   │   └── indicators.py           # Technical indicators and ZigZag detection
 │   ├── analysis/
 │   │   ├── wave_detector.py        # Elliott Wave detection and labeling
-│   │   ├── fibonacci.py            # Fibonacci retracement/extension analysis
-│   │   └── pattern_recognition.py  # AI/ML pattern recognition models
+│   │   └── fibonacci.py            # Fibonacci retracement/extension analysis
 │   ├── visualization/
-│   │   ├── visualizer.py          # Main charting and visualization
-│   │   └── dashboard.py           # Optional web dashboard
+│   │   └── visualizer.py           # Main charting and visualization
 │   ├── trading/
-│   │   ├── strategy.py            # Signal generation logic
-│   │   ├── backtester.py          # Backtesting engine
-│   │   └── risk_management.py     # Position sizing and risk controls
+│   │   ├── strategy.py             # Signal generation logic
+│   │   └── backtester.py           # Backtesting engine
 │   └── utils/
-│       ├── config.py              # Configuration management
-│       ├── logger.py              # Logging utilities
-│       └── helpers.py             # Common utility functions
+│       ├── config.py               # Configuration management
+│       ├── logger.py               # Logging utilities
+│       └── helpers.py              # Common utility functions
 ├── data/                          # Local data storage
-├── models/                        # Trained ML models
 ├── logs/                          # Application logs
 ├── tests/                         # Unit tests
 ├── examples/                      # Usage examples
@@ -70,7 +64,7 @@ pip install -r requirements.txt
 ```python
 from src.data.data_loader import DataLoader
 from src.analysis.wave_detector import WaveDetector
-from src.visualization.visualizer import Visualizer
+from src.visualization.visualizer import WaveVisualizer
 
 # Load data
 loader = DataLoader()
@@ -81,7 +75,7 @@ detector = WaveDetector()
 waves = detector.detect_waves(data)
 
 # Visualize
-viz = Visualizer()
+viz = WaveVisualizer()
 viz.plot_waves(data, waves)
 ```
 
@@ -100,6 +94,33 @@ See the `examples/` directory for detailed usage examples including:
 - Backtesting strategies
 - Custom indicator development
 - API integration
+
+## Web UI
+
+A React/TypeScript frontend (`frontend/`) with a FastAPI backend (`api/`) provides a browser-based chart view with symbol/period selection, candlestick + wave/Fibonacci overlays, and a current-wave summary panel.
+
+1. Install backend dependencies (includes `fastapi` and `uvicorn`, already listed in `requirements.txt`):
+```bash
+pip install -r requirements.txt
+```
+
+2. Start the backend API from the project root:
+```bash
+uvicorn api.main:app --reload
+```
+This serves the API at `http://localhost:8000`.
+
+3. In a separate terminal, install and start the frontend:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+This serves the UI at `http://localhost:5173`.
+
+4. Open `http://localhost:5173` in your browser. Select a symbol and period to view the chart.
+
+The backend's CORS policy only allows requests from `http://localhost:5173`, so keep the frontend on its default Vite port.
 
 ## Contributing
 

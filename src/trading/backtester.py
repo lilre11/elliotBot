@@ -161,48 +161,54 @@ class BacktestEngine:
         data: pd.DataFrame,
         symbol: str = "SYMBOL",
         start_date: Optional[str] = None,
-        end_date: Optional[str] = None
+        end_date: Optional[str] = None,
+        min_lookback: int = 50,
+        lookback_window: int = 252
     ) -> BacktestResults:
         """
         Run complete backtest.
-        
+
+        Walks forward bar-by-bar: at each bar, only data up to and including
+        that bar is visible to the strategy (a trailing `lookback_window` of
+        it, for performance), so wave detection cannot see future price
+        action. Open positions are checked against each bar's high/low for
+        stop-loss/take-profit hits before new signals are evaluated.
+
         Args:
             strategy: Trading strategy to test
             data: OHLCV DataFrame
             symbol: Trading symbol
             start_date: Start date for backtest
             end_date: End date for backtest
-            
+            min_lookback: Minimum bars of history required before signals are evaluated
+            lookback_window: Maximum trailing bars of history passed to the strategy per step
+
         Returns:
             BacktestResults object
         """
         try:
             logger.info(f"Starting backtest for {symbol}")
-            
+
             # Filter data by date range
             test_data = self._filter_data_by_date(data, start_date, end_date)
-            
-            if len(test_data) < 50:
+
+            if len(test_data) < min_lookback + 10:
                 raise ValueError("Insufficient data for backtesting")
-            
+
             # Reset portfolio state
             self._reset_portfolio()
-            
-            # Generate signals
-            signals = strategy.generate_signals(test_data, symbol)
-            logger.info(f"Generated {len(signals)} signals for backtesting")
-            
-            # Execute trades based on signals
-            self._execute_signals(signals, test_data, symbol)
-            
+
+            # Walk forward: generate and execute signals bar-by-bar
+            self._run_walk_forward(strategy, test_data, symbol, min_lookback, lookback_window)
+
             # Calculate results
             results = self._calculate_results(test_data, symbol)
-            
+
             # Log summary
             self._log_backtest_summary(results)
-            
+
             return results
-            
+
         except Exception as e:
             logger.error(f"Error running backtest: {e}")
             raise
@@ -245,57 +251,83 @@ class BacktestEngine:
         self._order_id_counter = 0
         self._trade_id_counter = 0
     
-    def _execute_signals(self, signals: List[TradingSignal], data: pd.DataFrame, symbol: str):
+    def _run_walk_forward(
+        self,
+        strategy: ElliottWaveStrategy,
+        data: pd.DataFrame,
+        symbol: str,
+        min_lookback: int,
+        lookback_window: int
+    ):
         """
-        Execute trading signals and simulate orders.
-        
+        Step through the data one bar at a time, checking open positions
+        for stop-loss/take-profit hits and generating new signals using
+        only data visible up to (and including) the current bar.
+
         Args:
-            signals: List of trading signals
+            strategy: Trading strategy to test
             data: OHLCV DataFrame
             symbol: Trading symbol
+            min_lookback: Minimum bars of history before signals are evaluated
+            lookback_window: Maximum trailing bars of history passed to the strategy
         """
-        for signal in signals:
+        for i in range(min_lookback, len(data)):
+            timestamp = data.index[i]
+            bar = data.iloc[i]
+
+            # Check open positions against this bar's range first
+            self._check_exit_conditions(symbol, bar, timestamp)
+
+            # Only the strategy's view of history up to this bar is visible
+            window_start = max(0, i + 1 - lookback_window)
+            window = data.iloc[window_start:i + 1]
+
             try:
-                # Find the closest data point to signal timestamp
-                signal_data = self._get_signal_data(signal, data)
-                if signal_data is None:
-                    continue
-                
-                # Execute signal
-                if signal.signal_type in [SignalType.BUY, SignalType.SELL]:
-                    self._execute_entry_signal(signal, signal_data, symbol)
-                elif signal.signal_type in [SignalType.CLOSE_LONG, SignalType.CLOSE_SHORT]:
-                    self._execute_exit_signal(signal, signal_data, symbol)
-                
-                # Update equity curve
-                self._update_equity_curve(signal.timestamp, symbol, data)
-                
+                signals = strategy.generate_signals(window, symbol)
             except Exception as e:
-                logger.debug(f"Error executing signal: {e}")
-                continue
-    
-    def _get_signal_data(self, signal: TradingSignal, data: pd.DataFrame) -> Optional[pd.Series]:
+                logger.debug(f"Error generating signals at {timestamp}: {e}")
+                signals = []
+
+            for signal in signals:
+                try:
+                    if signal.signal_type in [SignalType.BUY, SignalType.SELL]:
+                        self._execute_entry_signal(signal, bar, symbol)
+                    elif signal.signal_type in [SignalType.CLOSE_LONG, SignalType.CLOSE_SHORT]:
+                        self._execute_exit_signal(signal, bar, symbol)
+                except Exception as e:
+                    logger.debug(f"Error executing signal at {timestamp}: {e}")
+
+            self._update_equity_curve(timestamp, symbol, data)
+
+    def _check_exit_conditions(self, symbol: str, bar: pd.Series, timestamp: pd.Timestamp):
         """
-        Get market data at signal timestamp.
-        
+        Close an open position if this bar's high/low crosses its
+        stop-loss or take-profit level. Stop-loss is checked first
+        (the pessimistic assumption when both could have been hit
+        within the same bar).
+
         Args:
-            signal: Trading signal
-            data: OHLCV DataFrame
-            
-        Returns:
-            Market data or None
+            symbol: Trading symbol
+            bar: Current bar's OHLCV data
+            timestamp: Current bar's timestamp
         """
-        try:
-            # Find closest timestamp
-            idx = data.index.get_indexer([signal.timestamp], method='nearest')[0]
-            if idx == -1:
-                return None
-            
-            return data.iloc[idx]
-            
-        except Exception as e:
-            logger.debug(f"Error getting signal data: {e}")
-            return None
+        if symbol not in self.positions:
+            return
+
+        position = self.positions[symbol]
+        if position.position_type == PositionType.FLAT:
+            return
+
+        if position.position_type == PositionType.LONG:
+            if position.stop_loss is not None and bar['low'] <= position.stop_loss:
+                self._close_position(symbol, position.stop_loss, timestamp, wave_type="STOP_LOSS")
+            elif position.take_profit is not None and bar['high'] >= position.take_profit:
+                self._close_position(symbol, position.take_profit, timestamp, wave_type="TAKE_PROFIT")
+        else:  # SHORT
+            if position.stop_loss is not None and bar['high'] >= position.stop_loss:
+                self._close_position(symbol, position.stop_loss, timestamp, wave_type="STOP_LOSS")
+            elif position.take_profit is not None and bar['low'] <= position.take_profit:
+                self._close_position(symbol, position.take_profit, timestamp, wave_type="TAKE_PROFIT")
     
     def _execute_entry_signal(self, signal: TradingSignal, market_data: pd.Series, symbol: str):
         """
@@ -333,9 +365,16 @@ class BacktestEngine:
             
             # Calculate commission
             commission = execution_price * position_size * self.commission_rate
-            
-            # Check if we have enough capital
-            required_capital = execution_price * position_size + commission
+
+            # Check if we have enough capital.
+            # LONG ties up the full notional (we're buying shares outright).
+            # SHORT only ties up the entry commission here; P&L is settled on close
+            # rather than debiting/crediting the notional, since we never held it.
+            if position_type == PositionType.LONG:
+                required_capital = execution_price * position_size + commission
+            else:
+                required_capital = commission
+
             if required_capital > self.current_capital:
                 logger.debug(f"Insufficient capital for trade: required ${required_capital:.2f}, available ${self.current_capital:.2f}")
                 return
@@ -502,10 +541,17 @@ class BacktestEngine:
             
             net_pnl = gross_pnl - commission
             pnl_pct = net_pnl / (position.entry_price * position.quantity)
-            
-            # Update capital
-            proceeds = exit_price * position.quantity - commission
-            self.current_capital += proceeds
+
+            # Update capital.
+            # LONG: entry already debited the full notional, so close credits back
+            # the exit notional (net effect across both legs = net P&L).
+            # SHORT: entry only debited commission (no notional was held), so close
+            # must apply the realized P&L directly rather than the exit notional.
+            if position.position_type == PositionType.LONG:
+                proceeds = exit_price * position.quantity - commission
+                self.current_capital += proceeds
+            else:
+                self.current_capital += net_pnl
             
             # Update peak capital
             self.peak_capital = max(self.peak_capital, self.current_capital)
